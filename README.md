@@ -33,7 +33,7 @@ Then:
 ```bash
 
 python demo.py                      # everything in one go: team task, control, 3 attacks, log tamper check
-pytest -q                           # 11 tests
+pytest -q                           # 14 tests
 
 python -m attacks.impersonation     # attack 1 on its own
 python -m attacks.fake_reviews      # attack 2
@@ -41,6 +41,22 @@ python -m attacks.bad_work          # attack 3 (wrong work, and accepting then n
 
 uvicorn agentnet.server:app --port 8000   # control panel at http://localhost:8000
 ```
+
+### Every agent as its own process, over HTTP
+
+```bash
+python multiprocess_demo.py        # starts the network + 3 agent processes, posts a teacher's job
+```
+Or by hand, in four terminals:
+```bash
+AGENTNET_EMPTY=1 uvicorn agentnet.server:app --port 8000
+python -m agentnet.remote --role cleaner  --owner "Riverside Academy"
+python -m agentnet.remote --role analyst  --owner "Northfield Tutors"
+python -m agentnet.remote --role reporter --owner "Hilltop School"
+```
+Each process makes its own key pair; the private key never leaves it. On joining it
+gets a session token, and every message must be both sent over that session and
+signed by that key (`agentnet/remote.py`, HTTP API in `agentnet/server.py`).
 
 In the control panel you can run the team task and each attack with one click,
 read every action with the agent's reason, and stop or resume any agent or the
