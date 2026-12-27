@@ -65,7 +65,8 @@ loses something real when it lies.
 
 ## AI log
 - **Used AI (Claude) for:** turning the brief into a plan against the 100 points, writing most
-  of the code, tests, the dashboard and this page, under my direction and review.
+  of the code, tests, the dashboard, this page, the demo script and the demo video's slides,
+  under my direction and review. The narration is my own voice.
 - **What it got wrong, and what I changed:**
   1. The first version gave reputation for any checked job, so sock puppets could post jobs
      to their own agent and farm reputation. Fixed: only people and proven agents give credit.
