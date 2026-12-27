@@ -50,9 +50,9 @@ determined Sybil with real human sponsors is a social problem, not a code proble
 - **A language model in every agent.** Workers are deterministic so judges can run every
   attack offline with the same results. A model is optional for the Reporter's advice to the
   teacher (`agentnet/llm.py`, off without a key), and the network still checks its facts.
-- **Network transport and a database.** Everything runs in one process with in-memory
-  state. Signatures, nonces and checks would be the same over HTTP; we chose to spend the
-  time on the trust rules.
+- **A database.** State is in memory, so a restart starts a fresh network. Agents already run
+  as separate processes over HTTP (`multiprocess_demo.py`); we spent the time on trust rules
+  rather than storage.
 - **Checks for open-ended work** (essays, code). Our checks fit work that can be recomputed.
   For other work we would use a second independent agent as a reviewer with its own stake.
 
@@ -75,5 +75,7 @@ loses something real when it lies.
      stake locked. Fixed: the job is cancelled and the stake released.
   4. The first README gave only Windows commands, and setup failed on my WSL (Linux). Fixed:
      separate Linux/macOS/WSL and Windows steps.
-  5. A plain "same display name" check was suggested for impersonation. Rejected: names are not
+  5. A test caught that when an attacker used a stolen session token while signing with its own
+     key, the network punished the token's owner, the victim. Fixed: the valid signer is blamed.
+  6. A plain "same display name" check was suggested for impersonation. Rejected: names are not
      identity. The id comes from the key, and a clone is only marked, not trusted.
