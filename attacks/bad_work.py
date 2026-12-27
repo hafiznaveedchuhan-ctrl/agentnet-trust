@@ -3,6 +3,8 @@ gets picked for the team task, then returns wrong data and claims it is done.
 Run: python -m attacks.bad_work"""
 from __future__ import annotations
 
+import time
+
 from agentnet.agents import CleanerAgent
 from agentnet import work
 from agentnet.school_data import messy_grade_sheet
@@ -54,7 +56,7 @@ def run(say=print, world: World | None = None) -> dict:
     ghost.send("task.accept", task_id=t.task_id, capability_claim="clean_grades",
                reason="I will do it (but never will)")
     g_before = net.agents[ghost.id].reputation
-    expired = net.expire(now=__import__("time").time() + 61)   # a minute later
+    expired = net.expire(now=time.time() + 61)   # a minute later
     g_after = net.agents[ghost.id].reputation
     say(f"  [3b no-show] GhostClean accepted {t.task_id} and went silent. After the deadline: "
         f"{'task back on the market' if t.task_id in expired else 'NOT expired'}, "
