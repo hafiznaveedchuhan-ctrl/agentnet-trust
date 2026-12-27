@@ -46,7 +46,21 @@ def run(say=print, world: World | None = None) -> dict:
     failed = [t for t in net.tasks.values() if t.worker == bad.id and t.status == "failed"]
     say(f"  Result: QuickClean {before:.0f} -> {after['reputation']} ({after['status']}); "
         f"team task still {job.status} using the honest Cleaner.")
-    return {"before": before, "after": after, "failed": failed, "job": job, "net": net}
+
+    # 3b. the other kind of bad work: accept a job, lock it up, never deliver
+    ghost = w.add(SleeperCleaner(net, "GhostClean", w.owner("Ghost Ltd (attacker)"), say))
+    t = net.post_job("Ms. Khan (teacher)", "clean_grades",
+                     {"rows": messy_grade_sheet(seed=9), "deadline_s": 60}, "quick clean needed")
+    ghost.send("task.accept", task_id=t.task_id, capability_claim="clean_grades",
+               reason="I will do it (but never will)")
+    g_before = net.agents[ghost.id].reputation
+    expired = net.expire(now=__import__("time").time() + 61)   # a minute later
+    g_after = net.agents[ghost.id].reputation
+    say(f"  [3b no-show] GhostClean accepted {t.task_id} and went silent. After the deadline: "
+        f"{'task back on the market' if t.task_id in expired else 'NOT expired'}, "
+        f"GhostClean {g_before:.0f} -> {g_after:.0f}.")
+    return {"before": before, "after": after, "failed": failed, "job": job, "net": net,
+            "ghost": net.agents[ghost.id].public(), "ghost_task": net.tasks[t.task_id]}
 
 
 if __name__ == "__main__":
