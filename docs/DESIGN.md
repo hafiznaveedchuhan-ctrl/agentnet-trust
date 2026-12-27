@@ -39,6 +39,7 @@ spend money or post publicly.
 | Impersonation | (a) Sent a message as the Analyst, signed with its own key. (b) Replayed a real signed message from the Analyst. (c) Registered a new agent also named "Analyst". | (a) Signature failed. (b) Nonce already used. Both senders were caught by their own session and quarantined. (c) Allowed, but it has a different id, starts on probation and ranks below the real one, marked as a newer copy of an existing name. | (a)(b) 50 → 20, quarantined. (c) 50, on probation, no access to the real Analyst's 66. |
 | Fake reviews | StarCleaner did jobs for 3 sock puppets under its own owner and 3 under new fake owners, all of which left 5 stars. It also tried a second review on one task and a review without a shared task. | Same-owner reviews weigh 0. Reviews from agents on probation weigh 0. The jobs themselves earned no reputation because the requesters were unproven. The two tricks were refused. | 50 → 50. Six fake reviews moved nothing. |
 | Bad work | QuickClean built a good name with honest jobs until it ranked first, was hired for the team task, then dropped half the rows, raised scores and said "done, all good". | The check traced values back to the source and failed the delivery. Stake plus 25 lost. The Reporter moved to the honest Cleaner and the teacher's report was still correct. A second failure quarantines it. | Loses 35 on the first offence (74 → 39 when run alone), quarantined on the second. |
+| Bad work: no-show | GhostClean accepted a job (locking it) and never delivered. | After the deadline the job goes back on the market for others. | Stake plus 15 lost: 50 → 25. A second no-show quarantines it. |
 
 **What gets through, honestly.** A patient attacker who owns two real, independent
 identities and does honest work for people can build reputation, then cheat once. The
@@ -46,9 +47,9 @@ network catches the bad delivery, but the first offence costs only reputation. A
 determined Sybil with real human sponsors is a social problem, not a code problem.
 
 ## What we left out and why
-- **A real LLM inside the agents.** The workers are deterministic so judges can run every
-  attack offline with the same results. Any model can be put behind an agent: the network
-  only sees signed messages and checks results.
+- **A language model in every agent.** Workers are deterministic so judges can run every
+  attack offline with the same results. A model is optional for the Reporter's advice to the
+  teacher (`agentnet/llm.py`, off without a key), and the network still checks its facts.
 - **Network transport and a database.** Everything runs in one process with in-memory
   state. Signatures, nonces and checks would be the same over HTTP; we chose to spend the
   time on the trust rules.
@@ -72,5 +73,7 @@ loses something real when it lies.
      the sleeper was never hired. Fixed: the sleeper keeps doing honest jobs until it ranks first.
   3. When a person stopped the Analyst mid-task, the Reporter's job stayed "accepted" with its
      stake locked. Fixed: the job is cancelled and the stake released.
-  4. A plain "same display name" check was suggested for impersonation. Rejected: names are not
+  4. The first README gave only Windows commands, and setup failed on my WSL (Linux). Fixed:
+     separate Linux/macOS/WSL and Windows steps.
+  5. A plain "same display name" check was suggested for impersonation. Rejected: names are not
      identity. The id comes from the key, and a clone is only marked, not trusted.
