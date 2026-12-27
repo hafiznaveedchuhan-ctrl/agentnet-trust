@@ -20,6 +20,8 @@ GOOD_WORK_GAIN = 8.0
 REVIEW_MAX = 5.0          # most one review can move a score
 PER_OWNER_REVIEW_CAP = 5.0  # most all reviews from one owner can ever add
 MAX_CLOCK_SKEW = 120      # seconds
+NO_SHOW_PENALTY = 15.0    # accepted a task, then never delivered before the deadline
+DEFAULT_DEADLINE = 600    # seconds an agent has to deliver after accepting
 
 
 class Rejected(Exception):
@@ -75,6 +77,7 @@ class Task:
     result_hash: str | None = None
     check_report: str = ""
     reviews_done: set = field(default_factory=set)
+    deadline: float | None = None
 
 
 class Network:
@@ -201,6 +204,7 @@ class Network:
         if prof.reputation - prof.locked < STAKE:
             raise Rejected("not enough free reputation to stake")
         t.worker, t.status = prof.agent_id, "accepted"
+        t.deadline = time.time() + float(t.spec.get("deadline_s", DEFAULT_DEADLINE)) if isinstance(t.spec, dict) else None
         prof.locked += STAKE
         self.log.add(prof.agent_id, "task.accept", body["reason"], task=t.task_id,
                      agent=prof.agent_id, stake=STAKE)
@@ -318,6 +322,27 @@ class Network:
     def resume_all(self, by: str, reason: str) -> None:
         self.paused_all = False
         self.log.add(f"human:{by}", "control.resume_all", reason)
+
+    def expire(self, now: float | None = None) -> list[str]:
+        """Accepted tasks past their deadline: the worker loses its stake plus a
+        penalty, and the task goes back on the market for someone else."""
+        now = now or time.time()
+        expired = []
+        for t in self.tasks.values():
+            if t.status == "accepted" and t.deadline and now > t.deadline:
+                w = self.agents[t.worker]
+                w.locked -= STAKE
+                loss = STAKE + NO_SHOW_PENALTY
+                w.reputation -= loss
+                w.failed_tasks += 1
+                self.log.add("network", "task.no_show",
+                             f"{w.name} accepted {t.task_id} but did not deliver before the deadline",
+                             task=t.task_id, agent=w.agent_id, rep_change=-loss)
+                if w.reputation < 20 or w.failed_tasks >= 2:
+                    self._quarantine(w, "repeated or serious bad work: a person must review it")
+                t.status, t.worker, t.deadline = "open", None, None
+                expired.append(t.task_id)
+        return expired
 
     def cancel(self, task_id: str, by: str, reason: str) -> None:
         """Give an accepted task back safely: stake is released, nobody is punished."""
