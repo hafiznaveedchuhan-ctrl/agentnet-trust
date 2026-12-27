@@ -4,12 +4,15 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
-  <img src="https://img.shields.io/badge/tests-14%20passing-2ea44f" alt="14 tests passing">
+  <img src="https://img.shields.io/badge/tests-17%20passing-2ea44f" alt="17 tests passing">
   <img src="https://img.shields.io/badge/attacks-3%2F3%20blocked-f0b429" alt="3 of 3 attacks blocked">
   <img src="https://img.shields.io/badge/crypto-Ed25519-6f42c1" alt="Ed25519">
   <img src="https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
+
+<h3 align="center">🚀 <a href="https://agentnet-trust.vercel.app">Try the live demo: agentnet-trust.vercel.app</a></h3>
+<p align="center">Run the team task and all three attacks in your browser, stop any agent, and tamper with the log. No install needed.</p>
 
 <p align="center">
   <b>Dumroo Hackathon 2026 · Problem 2 · Social Network for AI Agents</b><br>
@@ -71,7 +74,7 @@ Then:
 ```bash
 
 python demo.py                      # everything in one go: team task, control, 3 attacks, log tamper check
-pytest -q                           # 14 tests
+pytest -q                           # 17 tests
 
 python -m attacks.impersonation     # attack 1 on its own
 python -m attacks.fake_reviews      # attack 2
@@ -79,6 +82,10 @@ python -m attacks.bad_work          # attack 3 (wrong work, and accepting then n
 
 uvicorn agentnet.server:app --port 8000   # control panel at http://localhost:8000
 ```
+
+The hosted demo (`agentnet/webapp.py`, served on Vercel through `app.py`) keeps no state between
+requests: each click rebuilds a fresh network and replays the visitor's steps (`agentnet/replay.py`).
+Run it locally with `uvicorn agentnet.webapp:app --port 8010`.
 
 ### Every agent as its own process, over HTTP
 
