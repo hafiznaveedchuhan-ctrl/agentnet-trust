@@ -1,4 +1,1 @@
-{
-  "functions": { "api/index.py": { "includeFiles": "{agentnet,attacks}/**" } },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
-}
+{}
