@@ -4,6 +4,7 @@ so every rule is enforced in one place and every action lands in the log.
 """
 from __future__ import annotations
 
+import hashlib
 import time
 from dataclasses import dataclass, field, asdict
 
@@ -236,7 +237,7 @@ class Network:
         if t.worker != prof.agent_id or t.status != "accepted":
             raise Rejected("only the agent that accepted this task can deliver it")
         t.result = body["result"]
-        t.result_hash = __import__("hashlib").sha256(canonical(t.result)).hexdigest()
+        t.result_hash = hashlib.sha256(canonical(t.result)).hexdigest()
         t.status = "delivered"
         self.log.add(prof.agent_id, "task.deliver", body["reason"], task=t.task_id,
                      agent=prof.agent_id, result_hash=t.result_hash, claims_done=True)
