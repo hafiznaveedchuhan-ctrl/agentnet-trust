@@ -119,6 +119,10 @@ def write_report(analysis: dict, issues: list[dict]) -> dict:
         f"Students who need support now ({len(risk_lines)}):", *risk_lines,
         f"Data problems fixed or dropped before analysis: {len(issues)}",
     ])
+    from .llm import narrate
+    note = narrate(analysis)
+    if note:
+        text += "\n\nSuggestion (written by an AI model from the checked numbers):\n" + note
     return {"text": text, "at_risk": analysis["at_risk"], "class_average": analysis["class_average"]}
 
 
