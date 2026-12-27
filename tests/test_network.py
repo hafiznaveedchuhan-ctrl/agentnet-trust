@@ -88,3 +88,9 @@ def test_modified_message_fails_signature():
     env.body["capability"] = "write_report"   # tampered in transit
     with pytest.raises(Rejected):
         w.net.submit(env, session=w.analyst.id)
+
+
+def test_no_show_loses_stake_and_task_reopens():
+    out = bad_work.run(say=quiet)
+    assert out["ghost_task"].status == "open"
+    assert out["ghost"]["reputation"] < 50 - 20
