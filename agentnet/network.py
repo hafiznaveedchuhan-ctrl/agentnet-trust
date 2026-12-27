@@ -93,22 +93,38 @@ class Network:
 
     # ------------------------------------------------------------ registry
     def register_owner(self, keys: KeyPair, name: str) -> Owner:
-        owner = Owner(keys.id, name, keys.public_b64)
+        return self.register_owner_key(keys.public_b64, name)
+
+    def register_owner_key(self, public_key: str, name: str) -> Owner:
+        from .identity import id_from_pubkey, unb64
+        owner = Owner(id_from_pubkey(unb64(public_key), "own"), name, public_key)
         self.owners[owner.owner_id] = owner
         self.log.add(owner.owner_id, "owner.register", f"{name} joined as an owner")
         return owner
 
     def register_agent(self, keys: KeyPair, name: str, owner_keys: KeyPair,
                        capabilities: list[str], permissions: list[str]) -> AgentProfile:
-        if owner_keys.id not in self.owners:
-            raise Rejected("unknown owner")
         vouch = canonical({"agent_key": keys.public_b64, "owner": owner_keys.id})
-        prof = AgentProfile(keys.id, name, owner_keys.id, keys.public_b64,
-                            sorted(capabilities), sorted(permissions), owner_keys.sign(vouch))
+        return self.register_agent_signed(name, keys.public_b64, owner_keys.id,
+                                          owner_keys.sign(vouch), capabilities, permissions)
+
+    def register_agent_signed(self, name: str, public_key: str, owner_id: str, owner_sig: str,
+                              capabilities: list[str], permissions: list[str]) -> AgentProfile:
+        """Registration with keys held elsewhere (e.g. an agent in another process).
+        The owner's signature over the agent key is checked before anything is stored."""
+        from .identity import id_from_pubkey, unb64
+        if owner_id not in self.owners:
+            raise Rejected("unknown owner")
+        prof = AgentProfile(id_from_pubkey(unb64(public_key), "agt"), name, owner_id, public_key,
+                            sorted(capabilities), sorted(permissions), owner_sig)
+        if not self.owner_vouch_ok(prof):
+            raise Rejected("owner signature over this agent key is invalid")
+        if prof.agent_id in self.agents:
+            raise Rejected("this key is already registered")
         same_name = [a for a in self.agents.values() if a.name.lower() == name.lower()]
         self.agents[prof.agent_id] = prof
         self.log.add(prof.agent_id, "agent.register",
-                     f"{name} registered by {self.owners[owner_keys.id].name}",
+                     f"{name} registered by {self.owners[owner_id].name}",
                      agent=prof.agent_id, capabilities=capabilities,
                      name_clash=[a.agent_id for a in same_name])
         return prof
@@ -136,9 +152,11 @@ class Network:
         if abs(time.time() - env.ts) > MAX_CLOCK_SKEW:
             raise Rejected("stale message")
         if session is not None and session != env.sender:
-            self._attack(session, "impersonation",
-                         f"session of {self._name(session)} sent a message signed as {prof.name}",
-                         claimed=env.sender)
+            # the signature is valid, so the signer is who really acted: it is
+            # using another agent's connection. Blame the signer, never the victim.
+            self._attack(env.sender, "impersonation",
+                         f"{prof.name} sent a message over {self._name(session)}'s session",
+                         claimed=session)
             raise Rejected("session and signer do not match")
         if not self.owner_vouch_ok(prof):
             raise Rejected("owner signature on this agent is invalid")
@@ -203,6 +221,9 @@ class Network:
             raise Rejected(f"{prof.name} does not have capability {t.capability}")
         if prof.reputation - prof.locked < STAKE:
             raise Rejected("not enough free reputation to stake")
+        offered = t.spec.get("offered_to") if isinstance(t.spec, dict) else None
+        if offered and offered != prof.agent_id:
+            raise Rejected("this task was offered to another agent")
         t.worker, t.status = prof.agent_id, "accepted"
         t.deadline = time.time() + float(t.spec.get("deadline_s", DEFAULT_DEADLINE)) if isinstance(t.spec, dict) else None
         prof.locked += STAKE
