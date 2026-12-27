@@ -77,7 +77,8 @@ class ReporterAgent(Agent):
                      + f" -> picks {ranked[0]['name']}")
             partner = registry[ranked[0]["agent_id"]]
             tried.add(partner.id)
-            t = self.send("task.post", capability=capability, spec=spec, reason=why)
+            t = self.send("task.post", capability=capability,
+                          spec={**spec, "offered_to": partner.id}, reason=why)
             partner.take(t.task_id, reason=f"{partner.name} has {capability} and free stake")
             t = self.net.tasks[t.task_id]
             self.say(f"  {t.task_id} {capability} by {partner.name}: {t.status.upper()} ({t.check_report})")
