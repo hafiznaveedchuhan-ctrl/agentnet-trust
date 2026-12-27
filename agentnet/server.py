@@ -4,10 +4,12 @@ pause any agent or the whole network, and run the team task or each attack."""
 from __future__ import annotations
 
 import io
+import os
+import secrets
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
@@ -15,12 +17,22 @@ from .network import Rejected
 from .world import World
 
 app = FastAPI(title="AgentNet control panel")
-STATE = {"world": None, "console": []}
+STATE = {"world": None, "console": [], "sessions": {}}
 
 
-def world() -> World:
+class EmptyWorld:
+    """Network with no built-in agents: agents join over HTTP from other processes."""
+    def __init__(self):
+        from .network import Network
+        from . import work
+        self.net = Network()
+        self.net.checkers.update(work.CHECKERS)
+        self.directory, self.say = {}, (lambda *a: None)
+
+
+def world():
     if STATE["world"] is None:
-        STATE["world"] = World(say=lambda *a: None)
+        STATE["world"] = EmptyWorld() if os.environ.get("AGENTNET_EMPTY") else World(say=lambda *a: None)
     return STATE["world"]
 
 
@@ -114,3 +126,101 @@ def tamper(seq: int):
     ev = world().net.log.events[seq]
     ev.reason = "EDITED: " + ev.reason
     return {"verify": world().net.log.verify()}
+
+
+# ------------------------------------------------------------------ agent API
+# Agents in other processes use these. Registration gives back a session token;
+# every later request must carry it, so the network knows which connection
+# really sent a message even if the message claims to be someone else.
+
+class OwnerIn(BaseModel):
+    name: str
+    public_key: str
+
+
+class AgentIn(BaseModel):
+    name: str
+    public_key: str
+    owner_id: str
+    owner_sig: str
+    capabilities: list[str]
+    permissions: list[str]
+
+
+class EnvelopeIn(BaseModel):
+    sender: str
+    kind: str
+    body: dict
+    nonce: str
+    ts: float
+    sig: str
+
+
+class JobIn(BaseModel):
+    by: str
+    capability: str
+    spec: dict
+    reason: str
+
+
+def _rej(fn):
+    try:
+        return fn()
+    except Rejected as e:
+        raise HTTPException(403, str(e))
+
+
+@app.post("/api/owners")
+def add_owner(o: OwnerIn):
+    owner = world().net.register_owner_key(o.public_key, o.name)
+    return {"owner_id": owner.owner_id}
+
+
+@app.post("/api/agents")
+def add_agent(a: AgentIn):
+    prof = _rej(lambda: world().net.register_agent_signed(
+        a.name, a.public_key, a.owner_id, a.owner_sig, a.capabilities, a.permissions))
+    token = secrets.token_urlsafe(24)
+    STATE["sessions"][token] = prof.agent_id
+    return {"agent_id": prof.agent_id, "session": token}
+
+
+@app.post("/api/submit")
+def submit(env: EnvelopeIn, authorization: str = Header(default="")):
+    from .identity import Envelope
+    session = STATE["sessions"].get(authorization.removeprefix("Bearer ").strip())
+    if session is None:
+        raise HTTPException(401, "unknown session")
+    e = Envelope(env.sender, env.kind, env.body, env.nonce, env.ts, env.sig)
+    out = _rej(lambda: world().net.submit(e, session=session))
+    if hasattr(out, "task_id"):
+        t = out
+        return {"task_id": t.task_id, "status": t.status, "check_report": t.check_report}
+    return out
+
+
+@app.get("/api/discover")
+def discover(capability: str, requester: str | None = None, k: int = 5):
+    return world().net.discover(capability, requester=requester, k=k)
+
+
+@app.get("/api/tasks")
+def tasks(offered_to: str | None = None, capability: str | None = None, status: str | None = None):
+    out = []
+    for t in world().net.tasks.values():
+        if offered_to and (t.spec or {}).get("offered_to") != offered_to:
+            continue
+        if capability and t.capability != capability:
+            continue
+        if status and t.status != status:
+            continue
+        out.append({"task_id": t.task_id, "capability": t.capability, "status": t.status,
+                    "spec": t.spec, "requester": t.requester, "worker": t.worker,
+                    "result": t.result, "check_report": t.check_report})
+    return out
+
+
+@app.post("/api/jobs")
+def post_job(j: JobIn):
+    t = world().net.post_job(j.by, j.capability, j.spec, j.reason)
+    return {"task_id": t.task_id}
