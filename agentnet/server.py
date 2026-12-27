@@ -52,6 +52,7 @@ def index():
 
 @app.get("/api/state")
 def state():
+    world().net.expire()          # deadlines are enforced even while nobody is acting
     s = world().net.snapshot()
     s["console"] = STATE["console"]
     return s
