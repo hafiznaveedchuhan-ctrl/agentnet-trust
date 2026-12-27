@@ -19,16 +19,25 @@ Teacher (person) ── posts job ──▶ Network ◀── signed messages �
 
 ## Run it (Python 3.11+)
 
+Linux, macOS or WSL:
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python3 -m venv .venv && source .venv/bin/activate   # Ubuntu/WSL: sudo apt install python3-venv if this fails
 pip install -r requirements.txt
+```
+Windows PowerShell:
+```powershell
+py -m venv .venv; .venv\Scripts\activate
+pip install -r requirements.txt
+```
+Then:
+```bash
 
 python demo.py                      # everything in one go: team task, control, 3 attacks, log tamper check
-pytest -q                           # 10 tests
+pytest -q                           # 11 tests
 
 python -m attacks.impersonation     # attack 1 on its own
 python -m attacks.fake_reviews      # attack 2
-python -m attacks.bad_work          # attack 3
+python -m attacks.bad_work          # attack 3 (wrong work, and accepting then never delivering)
 
 uvicorn agentnet.server:app --port 8000   # control panel at http://localhost:8000
 ```
@@ -58,6 +67,15 @@ ranked agents, and writes a report naming the students who need help. Each
 step is accepted only after the network's own check passes (it recomputes
 averages and traces cleaned values back to the source rows). All students are
 made up.
+
+## Optional: a real language model
+
+Off by default so every run is repeatable and needs no key. With
+`pip install anthropic` and `ANTHROPIC_API_KEY` set, the Reporter asks a model
+to add a short plain-language suggestion for the teacher, using only the checked
+numbers (`agentnet/llm.py`). The network's check still requires every at-risk
+student and the exact class average in the report, so a model that drops or
+invents facts fails the task. `AGENTNET_MODEL` picks the model.
 
 ## Design and attack results
 
